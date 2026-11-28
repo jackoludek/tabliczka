@@ -1,5 +1,5 @@
 /* Praca bez internetu (tylko przez HTTPS albo localhost). Pliki z pamięci, w tle odświeżane z sieci. */
-const WERSJA = 'tabliczka-8b1d7c321a'; // podbij przy każdej zmianie plików, wtedy telefon pobierze nowe
+const WERSJA = 'tabliczka-3c5d84d89f'; // podbij przy każdej zmianie plików, wtedy telefon pobierze nowe
 const PLIKI = ['./', 'index.html', 'jezyk.css', 'styl.css', 'silnik.js', 'baza.js', 'przestawiane.js', 'jezyk.js', 'app.js',
   'manifest.webmanifest', 'ikona.svg', 'ikona-180.png', 'ikona-192.png', 'ikona-512.png', 'ikona-maskowalna.png', 'inter.woff2'];
 
