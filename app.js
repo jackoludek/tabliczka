@@ -124,8 +124,8 @@
     $('start-wstep').textContent = wstep;
     const dzis = S.sesjeZPunktamiDzis(stan.sloik, teraz);
     $('cwicz-opis').textContent = dzis < u.sesjiDziennie
-      ? `Około 5 minut · za skończoną sesję ${ilePkt(u.punktyZaSesje)}`
-      : 'Punkty na dziś już są w słoiku. Ćwiczyć i tak można.';
+      ? `${u.sesjiDziennie > 1 ? `5–${5 * u.sesjiDziennie}` : '5'} minut · ${ilePkt(u.punktyZaSesje)} za każde 5 minut`
+      : 'Punkty na dziś są w słoiku · dalej bez punktów';
     const proc = Math.min(100, Math.round(100 * stan.sloik.punkty / Math.max(1, u.celPunkty)));
     $('sloik-opis').textContent = `${stan.sloik.punkty} z ${ilePkt(u.celPunkty)} · ${bezPrzerwy(u.celOpis)}`;
     $('sloik-pasek').style.width = proc + '%';
@@ -316,10 +316,11 @@
     nastepne();
   }
 
+  let ostatniRodzaj = 'tabliczka'; // „Jeszcze 5 minut” na ekranie „Brawo” zaczyna ten sam rodzaj ćwiczenia
   function zakonczSesje() {
     clearTimeout(czekaDalej);
     if (!sesja) { pokaz('start'); return; }
-    const s = sesja; sesja = null; tryb = 'koniec';
+    const s = sesja; sesja = null; tryb = 'koniec'; ostatniRodzaj = s.rodzaj;
     if (!s.odpowiedzi.length) { odswiezStart(); pokaz('start'); return; }
     const teraz = Date.now(), u = stan.ustawienia;
     const pod = S.podsumowanie(s, stanPrzed, stan.dzialania);
@@ -503,7 +504,7 @@
   function koniecSlupka() {
     clearTimeout(czekaS);
     if (!sl) { pokaz('start'); return; }
-    const s = sl; sl = null; zad = null; trybS = 'koniec';
+    const s = sl; sl = null; zad = null; trybS = 'koniec'; ostatniRodzaj = 'slupek';
     if (!s.odpowiedzi.length) { odswiezStart(); pokaz('start'); return; }
     const teraz = Date.now(), u = stan.ustawienia;
     const pkt = S.punktyZaSesje(stan.sloik, { i: s.nr, kolejka: new Array(s.zadan), odpowiedzi: s.odpowiedzi }, teraz, u);
@@ -928,6 +929,9 @@
       zmianaUstawien('zmiana liczby zadań', { zadanSlupka: przed }, { zadanSlupka: stan.ustawienia.zadanSlupka });
     });
     $('koniec-wroc').addEventListener('click', () => { odswiezStart(); pokaz('start'); });
+    // Jacek, 28.11.2026: „5 to minimum, ona chętnie i więcej, do 10, a nawet 15”. Każde 5 minut to osobna sesja
+    // z własnym łatwym początkiem i końcem; do limitu dziennego każda daje punkty, potem idą bez punktów.
+    $('koniec-dalej').addEventListener('click', () => { if (ostatniRodzaj === 'slupek') zacznijSlupek(); else zacznijSesje(ostatniRodzaj); });
     $('sloik-wroc').addEventListener('click', () => { odswiezStart(); pokaz('start'); });
     $('pin-formularz').addEventListener('submit', pinOk);
     $('pin-wroc').addEventListener('click', () => pokaz('start'));
