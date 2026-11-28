@@ -17,7 +17,9 @@
 
   function ogloś(tekst) { const o = $('ogloszenia'); o.textContent = ''; setTimeout(() => { o.textContent = tekst; }, 30); }
 
+  let przeladujNaStarcie = false; // nowa wersja przyszła w trakcie ćwiczenia: przeładowanie przy powrocie na start
   function pokaz(nazwa) {
+    if (nazwa === 'start' && przeladujNaStarcie) { przeladujNaStarcie = false; location.reload(); return; }
     for (const e of EKRANY) $(e).hidden = e !== nazwa;
     document.body.dataset.ekran = nazwa;
     const cel = $(nazwa).querySelector('h1, .dzialanie, .slupek-pytanie');
@@ -998,6 +1000,15 @@
     // W aplikacjach pliki są na miejscu, więc service worker nie jest potrzebny.
     if (!NATYWNA && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       navigator.serviceWorker.register('sw.js').catch(() => { /* bez pracy offline */ });
+      // Nowa wersja wchodzi od razu (Jacek, 28.11.2026): gdy nowy service worker przejmie stronę, przeładowujemy ją raz.
+      // Pierwsza instalacja nie przeładowuje (strona jest już z sieci), a w trakcie ćwiczenia czekamy na powrót na start.
+      let bylKontroler = !!navigator.serviceWorker.controller, przeladowano = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!bylKontroler) { bylKontroler = true; return; }
+        if (przeladowano) return;
+        przeladowano = true;
+        if (document.body.dataset.ekran === 'start') location.reload(); else przeladujNaStarcie = true;
+      });
     }
   }
 
