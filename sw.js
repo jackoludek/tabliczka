@@ -2,7 +2,7 @@
  * Najpierw sieć (Jacek, 28.11.2026: nowa wersja ma wchodzić przy pierwszym otwarciu): plik z sieci, gdy odpowie w 3,5 s,
  * i od razu do pamięci. Bez sieci albo przy wolnej sieci kopia z pamięci. „no-cache” omija pamięć przeglądarki
  * (GitHub Pages trzyma pliki 10 minut), ale pyta tylko, czy plik się zmienił. */
-const WERSJA = 'tabliczka-e68884874f'; // podbija opublikuj.ps1 sumą plików
+const WERSJA = 'tabliczka-4fe35057ed'; // podbija opublikuj.ps1 sumą plików
 const LIMIT_MS = 3500;
 const PLIKI = ['./', 'index.html', 'jezyk.css', 'styl.css', 'silnik.js', 'baza.js', 'kanal.js', 'wspolne.js', 'przestawiane.js', 'jezyk.js', 'app.js',
   'manifest.webmanifest', 'ikona.svg', 'ikona-180.png', 'ikona-192.png', 'ikona-512.png', 'ikona-maskowalna.png', 'inter.woff2'];
