@@ -1394,7 +1394,7 @@
   const DZIENNIK_DNI = 60;
   function kluczOdpowiedzi(o) { return `${o.ts}|${o.sesja}|${o.id}|${o.proba || 1}`; }
   const POLA_ODP = { ts: 'n', sesja: 's', faza: 's', id: 's', tresc: 's', poprawna: 'x', odpowiedz: 's', ok: 'b', nieWiem: 'b', ms: 'n',
-    powtorka: 'b', podpowiedz: 'b', uwagi: 's', proba: 'n', pomoc: 's', podswietlona: 'b' };
+    powtorka: 'b', podpowiedz: 'b', uwagi: 's', proba: 'n', pomoc: 's', podswietlona: 'b', sluch: 'b' };
   /** Odpowiedź z innego urządzenia: tylko znane pola i rozsądne typy; null, gdy to nie jest odpowiedź. */
   function czystaOdpowiedz(o) {
     if (!o || typeof o !== 'object' || !Number.isFinite(o.ts) || typeof o.id !== 'string' || typeof o.sesja !== 'string') return null;
@@ -1456,6 +1456,18 @@
     });
   }
 
+  /** Słuchaj (28.11.2026, Jacek przez „Matma Mai”): dobrze za pierwszym razem ze słuchu i na ekranie obok siebie, od dnia pierwszego
+   *  pytania ze słuchu, bez prób w podpowiedzi, bez „Pomóż mi” przed odpowiedzią i bez słupka. null, gdy ze słuchu jeszcze nic nie było. */
+  function trafieniaSluch(odpowiedzi) {
+    const l = (odpowiedzi || []).filter(o => o && Number.isFinite(o.ts) && /^[mdrhpoqwc]:/.test(String(o.id)) && !(o.proba > 1) && !o.podpowiedz);
+    const sl = l.filter(o => o.sluch);
+    if (!sl.length) return null;
+    const od = poczatekDnia(Math.min(...sl.map(o => o.ts)));
+    const licz = x => ({ n: x.length, ok: x.filter(o => o.ok).length, proc: Math.round(100 * x.filter(o => o.ok).length / x.length) });
+    const ekran = l.filter(o => !o.sluch && o.ts >= od);
+    return { od, sluch: licz(sl), ekran: ekran.length ? licz(ekran) : null };
+  }
+
   // --- Eksport do Excela -------------------------------------------------------------------
 
   function dwa(n) { return String(n).padStart(2, '0'); }
@@ -1466,7 +1478,7 @@
 
   /** CSV dla polskiego Excela: średnik, BOM, CRLF. */
   function csv(odpowiedzi) {
-    const naglowek = ['data', 'godzina', 'sesja', 'faza', 'działanie', 'rodzaj', 'poprawny wynik', 'odpowiedź', 'dobrze', 'nie wiem', 'czas ms', 'powtórka', 'podpowiedź', 'uwagi'];
+    const naglowek = ['data', 'godzina', 'sesja', 'faza', 'działanie', 'rodzaj', 'poprawny wynik', 'odpowiedź', 'dobrze', 'nie wiem', 'czas ms', 'powtórka', 'podpowiedź', 'uwagi', 'pytanie'];
     const RODZAJ = { m: 'mnożenie', d: 'dzielenie', r: 'z resztą', s: 'słupek', h: 'połowa', p: 'podwojenie',
       o: 'od 180', q: 'skala: dzielenie', w: 'skala: mnożenie', c: 'kąty: części' };
     const wiersze = [naglowek.join(';')];
@@ -1477,7 +1489,7 @@
         `${dwa(t.getHours())}:${dwa(t.getMinutes())}:${dwa(t.getSeconds())}`,
         o.sesja, o.faza, o.tresc, RODZAJ[String(o.id).charAt(0)] || '',
         o.poprawna, o.odpowiedz, o.ok ? 'tak' : 'nie', o.nieWiem ? 'tak' : 'nie', o.ms,
-        o.powtorka ? 'tak' : 'nie', o.podpowiedz ? 'tak' : 'nie', o.uwagi || '',
+        o.powtorka ? 'tak' : 'nie', o.podpowiedz ? 'tak' : 'nie', o.uwagi || '', o.sluch ? 'ze słuchu' : 'na ekranie',
       ].map(poleCsv).join(';'));
     }
     return '\uFEFF' + wiersze.join('\r\n') + '\r\n';
@@ -1497,7 +1509,7 @@
     PROGI_WYPLAT, HASLO_OD, HASLO_DOMYSLNE, licznik, hasloRowne, naRobuxy, rodzajCwicz, miejscePrzystanku, naSkali,
     MIESIACE, MIESIACE_W, kluczMiesiaca, nowyMiesiac, budzet, statystykiWyplat,
     DZIEDZINY, procentDziedziny, procenty, migawka, zmianaProcentu, rodzinaFaktu, znanyKlopot,
-    DZIENNIK_DNI, kluczOdpowiedzi, czystaOdpowiedz, dziennikDoWysylki, scalDzienniki, skrotWysylki, sesjeDziennika, dniDziennika,
+    trafieniaSluch, DZIENNIK_DNI, kluczOdpowiedzi, czystaOdpowiedz, dziennikDoWysylki, scalDzienniki, skrotWysylki, sesjeDziennika, dniDziennika,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Silnik;
   else globalThis.Silnik = Silnik;

@@ -26,6 +26,7 @@
   <header class="naglowek">
     <p class="nad" id="start-data"></p>
     <h1 id="start-tytul" tabindex="-1">Cześć!</h1>
+    <button class="wz-przycisk wz-kolko sluchaj-wl" id="sluchaj-wl" type="button" aria-pressed="false" hidden aria-label="Słuchaj: pytania czyta głos" data-dymek="Czytaj pytania na głos, napis po odpowiedzi"><svg class="ikona-glosnik" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 6h2.6L7.8 3v10L4.4 10H1.8z"/><path d="M10.3 5.6a3.2 3.2 0 0 1 0 4.8M12.3 3.6a6 6 0 0 1 0 8.8"/></svg></button>
     <p class="wstep" id="start-wstep"></p>
   </header>
   <div class="kafle" id="kafle" aria-label="Menu. Kafelki można przestawiać: przeciągnij albo Alt i strzałka.">
@@ -55,8 +56,8 @@
       <span class="kafel-opis" id="postepy-opis"></span>
     </button>
     <button class="wz-przycisk kafel" data-id="rodzice" id="przycisk-rodzice" type="button">
-      <span class="kafel-tytul">Dla rodziców</span>
-      <span class="kafel-opis">Postępy i ustawienia</span>
+      <span class="kafel-tytul" id="rodzice-tytul">Dla rodziców</span>
+      <span class="kafel-opis" id="rodzice-opis">Postępy i ustawienia</span>
     </button>
   </div>
 </main>
@@ -69,6 +70,10 @@
     <button class="wz-przycisk cichy" id="podpowiedz" type="button"><svg class="ikona-zarowka" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 10.4a4.6 4.6 0 1 1 4.8 0c-.5.4-.7.9-.7 1.5v.4H6.3v-.4c0-.6-.2-1.1-.7-1.5zM6.4 14.6h3.2"/></svg><span class="t">Pomóż mi</span></button>
   </div>
   <section class="karta-pytania" id="karta" aria-live="polite">
+    <div class="sluchaj-rzad" id="sluchaj-rzad" hidden>
+      <button class="wz-przycisk" id="sluchaj-powtorz" type="button"><svg class="ikona-glosnik" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 6h2.6L7.8 3v10L4.4 10H1.8z"/><path d="M10.3 5.6a3.2 3.2 0 0 1 0 4.8M12.3 3.6a6 6 0 0 1 0 8.8"/></svg><span class="t">Powtórz</span></button>
+      <button class="wz-przycisk" id="sluchaj-pokaz" type="button"><span class="t">Pokaż</span></button>
+    </div>
     <p class="dzialanie" id="dzialanie" tabindex="-1"></p>
     <div class="odpowiedz-wiersz">
       <p class="wpisana aktywna-czesc" id="wpisana" aria-label="Twoja odpowiedź"></p>
@@ -208,7 +213,7 @@
 
 <!-- Rodzice -->
 <main id="rodzice" class="ekran ekran-rodzice" hidden>
-  <nav class="nawigacja"><button class="wz-przycisk cichy wstecz" id="rodzice-wroc" type="button"><svg class="ikona-wstecz" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg><span class="t">Wróć</span></button></nav>
+  <nav class="nawigacja"><button class="wz-przycisk cichy wstecz" id="rodzice-wroc" type="button"><svg class="ikona-wstecz" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg><span class="t">Wróć</span></button><button class="wz-przycisk cichy" id="proba-start" type="button" data-dymek="Poćwicz sam 30 minut na kopii postępów: bez zapisu i bez Robuxów"><span class="t">Wypróbuj</span></button></nav>
   <h1 tabindex="-1">Dla rodziców</h1>
   <p class="podsumowanie"><span class="podsumowanie-stan" id="rodzice-podsumowanie"></span> <span id="rodzice-sesje"></span></p>
   <div class="zakladki" id="zakladki" role="tablist" aria-label="Widoki. Zakładki można przestawiać: przeciągnij albo Alt i strzałka.">
@@ -298,6 +303,8 @@
       <input class="pole pole-liczba" id="kartka-dobrze" type="number" min="0" max="32" inputmode="numeric">
     </div>
     <p class="drugi" id="kartka-porownanie" aria-live="polite"></p>
+    <h2 id="sluch-tytul" hidden>Ze słuchu</h2>
+    <p class="drugi" id="sluch-porownanie" hidden></p>
     <h2>Ostatnie 30 odpowiedzi</h2>
     <p class="drugi">Kolumny można przestawiać: przeciągnij nagłówek albo Alt i strzałka.</p>
     <div class="tabela-ramka"><table class="tabela" id="tabela-odpowiedzi"><thead><tr id="tabela-naglowek"></tr></thead><tbody id="tabela-cialo"></tbody></table></div>

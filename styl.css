@@ -95,6 +95,8 @@ h2 { font-size: var(--t-tresc); font-weight: 600; margin: 24px 0 8px; }
 
 /* Wróć: zawsze w lewym górnym rogu, jak „Koniec” w sesji. */
 .nawigacja { margin-bottom: 8px; }
+/* Dla rodziców: „Wróć” z lewej, „Wypróbuj” (próba bez zapisu) z prawej, w tym samym rzędzie, więc nic nie dochodzi w pionie. */
+.ekran-rodzice .nawigacja { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .wstecz { padding-left: 14px; }
 .ikona-wstecz { width: 11px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -106,6 +108,18 @@ h2 { font-size: var(--t-tresc); font-weight: 600; margin: 24px 0 8px; }
 /* Start */
 .ekran-start { display: flex; flex-direction: column; gap: clamp(16px, 3vh, 24px); }
 .naglowek { padding-top: clamp(0px, 1.3vh, 12px); }
+/* Słuchaj (28.11.2026): przełącznik w nagłówku startu, z prawej obok daty i powitania, więc start nie rośnie w pionie. */
+.naglowek { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
+.naglowek > * { grid-column: 1 / -1; }
+.naglowek > .nad, .naglowek > h1 { grid-column: 1; }
+.naglowek > .sluchaj-wl { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.sluchaj-wl[hidden], .sluchaj-rzad[hidden] { display: none; }
+.ikona-glosnik { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sluchaj-wl { --p-wys: 48px; }
+.sluchaj-rzad .wz-przycisk { gap: 8px; }
+/* Pytanie ze słuchu: napis czeka, a w jego miejscu, w tej samej wysokości, stoją „Powtórz” i „Pokaż”. */
+.karta-pytania.sluchaj .dzialanie { display: none; }
+.sluchaj-rzad { display: flex; gap: 16px; justify-content: center; align-items: center; min-height: calc(clamp(52px, 15vw, 84px) * 1.05); }
 .kafle { display: grid; gap: 12px; }
 /* Kafelek to duży przycisk Wzornika: biała karta ze szkłem (w ciemnym czerń z włoskiem), główny w akcencie. */
 .kafel {

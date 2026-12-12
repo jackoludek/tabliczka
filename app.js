@@ -11,6 +11,11 @@
   function kluczUst(s) { return S.kanoniczny(S.doWysylki({ ustawienia: s.ustawienia }).ustawienia); }
   let ostatnieUst = kluczUst(stan);
   let sesja = null, stanPrzed = null;
+  // Próba dla dorosłego (Jacek, 28.11.2026, przez „Matma Mai”): rodzic ćwiczy na kopii stanu dziecka, bez Robuxów i bez zapisu
+  // (localStorage, IndexedDB, wspólne postępy). Kończy ją kafelek „Zakończ próbę”, 30 minut albo zamknięcie aplikacji, bo próba
+  // żyje tylko w pamięci. proba.prawdziwy to stan sprzed próby, który wraca bez zmian, więc Ctrl+Z sprzed próby dalej działa.
+  const PROBA_MS = 30 * 60000, W_TRAKCIE = ['sesja', 'slupek', 'przerwa', 'koniec'];
+  let proba = null;
   let wpisane = '', tryb = 'pytanie', startPytania = 0, numerPytania = 0, uzytoPodpowiedzi = false, czekaDalej = null;
   // Dzielenie z resztą: dwie części odpowiedzi, iloraz ('i') i reszta ('r').
   let wpisaneR = '', czesc = 'i';
@@ -23,6 +28,7 @@
   let przeladujNaStarcie = false; // nowa wersja przyszła w trakcie ćwiczenia: przeładowanie przy powrocie na start
   function pokaz(nazwa) {
     if (nazwa === 'start' && przeladujNaStarcie) { przeladujNaStarcie = false; location.reload(); return; }
+    if (proba && Date.now() >= proba.do && !W_TRAKCIE.includes(nazwa)) { zakonczProbe(); return; }
     for (const e of EKRANY) $(e).hidden = e !== nazwa;
     document.body.dataset.ekran = nazwa;
     if (nazwa === 'start' && globalThis.Wspolne) setTimeout(() => Wspolne.synchronizuj(), 0);
@@ -39,6 +45,7 @@
   const zmianaPkt = x => `${x.zmiana > 0 ? '+' : '−'}${Math.abs(x.zmiana)}`;
 
   function zapisz() {
+    if (proba) return;
     const u = kluczUst(stan);
     if (u !== ostatnieUst) { stan.ustawieniaKiedy = Date.now(); ostatnieUst = u; }
     if (!B.zapiszStan(stan)) ogloś('Brakuje miejsca na zapis. Zwolnij trochę miejsca w urządzeniu.');
@@ -69,6 +76,9 @@
     el.textContent = tekst; el.classList.toggle('blad', !!(tekst && blad));
     if (tekst) czasyKomunikatow[id] = setTimeout(() => { if (el.textContent === tekst) { el.textContent = ''; el.classList.remove('blad'); } }, 6000);
   }
+
+  /** Odpowiedź do dziennika (IndexedDB); w próbie dla dorosłego nic nie idzie do zapisu. */
+  const dodajOdpowiedz = o => (proba ? Promise.resolve() : B.dodajOdpowiedz(o));
 
   /** Napis przycisku Wzornika stoi w <span class="t">, bo tylko tam jest na środku wersalików. */
   function napis(id, tekst) { const b = $(id), t = b.querySelector('.t'); (t || b).textContent = tekst; }
@@ -146,6 +156,7 @@
   const zlote = x => `${Number.isInteger(x) ? x.toLocaleString('pl-PL') : x.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00a0zł`;
   /** Zdanie o Robuxach na końcu sesji i słupka. */
   function zdanieRobuxow(pkt) {
+    if (pkt.powod === 'proba') return 'Próba: bez Robuxów i bez zapisu.';
     if (pkt.punkty > 0) return `+${ileR(pkt.punkty)}. Masz już ${ileR(stan.sloik.punkty)}.${zdanieKary(pkt.kara)}${pkt.budzet ? ` ${BUDZET_KONIEC(Date.now())}` : ''}`;
     if (pkt.powod === 'budzet') return BUDZET_KONIEC(Date.now());
     return pkt.powod === 'limit' ? 'Robuxy na dziś już są zebrane. To ćwiczenie i tak się liczy.' : 'Sesja była krótka, więc tym razem bez Robuxów.';
@@ -177,13 +188,20 @@
     else if (l.niewidziane > 0) wstep = `Sprawdzone już ${l.widziane} ze 100 działań.${l.pewne + l.mistrz ? ` Pewnych masz ${l.pewne + l.mistrz}.` : ''}`;
     else if (l.doPowtorki > 0) wstep = `Na dziś czeka ${l.doPowtorki}\u00a0${dzialan(l.doPowtorki)} do powtórki. Pewnych masz ${l.pewne + l.mistrz} ze 100.`;
     else wstep = `Na dziś wszystko powtórzone. Pewnych masz ${l.pewne + l.mistrz} ze 100.`;
-    $('start-wstep').textContent = wstep;
+    $('start-wstep').textContent = proba ? `Do ${godzinaProby()} nic się nie zapisuje, Robuxy też nie.` : wstep;
+    if (proba) $('start-tytul').textContent = 'Próba';
+    const glos = Glos.jest();
+    $('sluchaj-wl').hidden = !glos;
+    $('sluchaj-wl').setAttribute('aria-pressed', String(glos && sluchajWl()));
+    $('rodzice-tytul').textContent = proba ? 'Zakończ próbę' : 'Dla rodziców';
+    $('rodzice-opis').textContent = proba ? 'Wrócą prawdziwe postępy i Robuxy' : 'Postępy i ustawienia';
     const dzis = S.sesjeZPunktamiDzis(stan.sloik, teraz);
     $('cwicz-tytul').textContent = NAZWA_CWICZ[u.cwicz] ? `Ćwicz: ${NAZWA_CWICZ[u.cwicz]}` : 'Ćwicz';
     $('cwicz-opis').textContent = budzetTeraz(teraz).robuxow <= 0 ? BUDZET_KONIEC(teraz).replace(', nowe', ' · nowe').replace(/\.$/, '')
       : dzis < u.sesjiDziennie
         ? `${u.sesjiDziennie > 1 ? `5–${5 * u.sesjiDziennie}` : '5'} minut · ${ileR(u.punktyZaSesje)} za każde 5 minut`
         : 'Robuxy na dziś zebrane · dalej bez Robuxów';
+    if (proba) $('cwicz-opis').textContent = 'Próba · bez Robuxów';
     // Kafelek Robuxy: licznik i ile brakuje do następnego stopnia wypłaty; pasek do tego stopnia.
     const n = stan.sloik.punkty, nast = S.PROGI_WYPLAT.find(p => p > n);
     $('sloik-opis').textContent = nast ? `${ileR(n)} · do ${cyfry(nast)} brakuje ${cyfry(nast - n)}` : `${ileR(n)} · najwyższa wypłata czeka`;
@@ -216,12 +234,58 @@
     let ust = S.USTAWIENIA;
     if (rodzaj === 'tabliczka') { stan.zestaw = S.zestawSlabych(stan.dzialania, stan.zestaw); stan.zestawRunda = (stan.zestawRunda || 0) + 1; ust = { ...S.USTAWIENIA, zestaw: stan.zestaw, runda: stan.zestawRunda }; }
     sesja = S.nowaSesja(stan.dzialania, Date.now(), ust, Math.random, rodzaj);
+    sesja.sluch = sluchajWl() && Glos.jest();
     if (rodzaj === 'tabliczka' && S.odblokowane(stan.dzialania, stan.ustawienia).reszta) S.dolozReszte(sesja, stan.dzialania, Date.now(), 2);
     pokaz('sesja');
     nastepne();
   }
 
   const czytaj = t => t.replace('×', 'razy').replace(':', 'podzielić przez').replace('−', 'minus');
+
+  // --- Słuchaj (28.11.2026, Jacek przez „Matma Mai”) --------------------------------------------------
+  // Pytanie czyta głos, a napis widać dopiero po odpowiedzi albo po „Pokaż”; odpowiedź dalej cyframi, bez rozpoznawania mowy. Powód:
+  // przy odpytywaniu ustnym 18 : 2 było „8”, a z ekranu takie rzeczy Mai wychodzą. Pudełka i Robuxy liczą się tak samo, a odpowiedź
+  // ma w dzienniku pole sluch, więc rodzice widzą trafienia ze słuchu i na ekranie obok siebie. Przełącznik na starcie, zapamiętany
+  // na urządzeniu. Na Androidzie mówi TextToSpeech przez most (WebView nie ma głosu), gdzie indziej speechSynthesis z polskim głosem
+  // z urządzenia (bez sieci). Bez polskiego głosu przełącznika nie ma. Czas odpowiedzi liczy się od końca czytania.
+  const K_SLUCHAJ = 'tabliczka:sluchaj';
+  const Glos = (() => {
+    const A = globalThis.TabliczkaAndroid, most = !!(A && A.glos);
+    let polski = null, poMowie = null, zapas = null;
+    const szukaj = () => {
+      try { const v = speechSynthesis.getVoices().filter(x => /^pl([-_]|$)/i.test(x.lang)); polski = v.find(x => x.localService) || v[0] || null; } catch (e) { polski = null; }
+    };
+    if (!most && 'speechSynthesis' in globalThis) {
+      szukaj();
+      try { speechSynthesis.addEventListener('voiceschanged', () => { szukaj(); if (document.body.dataset.ekran === 'start') odswiezStart(); }); } catch (e) { /* bez zdarzenia */ }
+    }
+    function koniec() { clearTimeout(zapas); const f = poMowie; poMowie = null; if (f) f(); }
+    return {
+      jest: () => { try { return most ? A.glos() === 'tak' : !!polski; } catch (e) { return false; } },
+      mow(tekst, potem) {
+        poMowie = potem || null; clearTimeout(zapas);
+        zapas = setTimeout(koniec, 1500 + 120 * tekst.length); // gdy głos nie da znać o końcu
+        try {
+          if (most) { A.mow(tekst); return; }
+          speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(tekst);
+          u.lang = 'pl-PL'; try { u.voice = polski; } catch (e) { /* zostaje głos domyślny dla pl-PL */ }
+          u.rate = 0.9; u.onend = koniec; u.onerror = koniec;
+          speechSynthesis.speak(u);
+        } catch (e) { koniec(); }
+      },
+      koniec,
+      cisza() { clearTimeout(zapas); poMowie = null; try { if (most) A.cisza(); else if ('speechSynthesis' in globalThis) speechSynthesis.cancel(); } catch (e) { /* cisza i tak */ } },
+    };
+  })();
+  const sluchajWl = () => { try { return localStorage.getItem(K_SLUCHAJ) === 'tak'; } catch (e) { return false; } };
+  let sluchPytania = ''; // '' na ekranie, 'slucha' tylko słyszane, 'pokazane' najpierw słyszane, potem „Pokaż” albo „Pomóż mi”
+  function odslon() { Glos.cisza(); $('karta').classList.remove('sluchaj'); $('sluchaj-rzad').hidden = true; }
+  function mowPytanie(nr, odNowa) {
+    const b = biezaceDzialanie(); if (!b || nr !== numerPytania) return;
+    const t = czytaj(S.tresc(b.d, b.w.odwroc, b.w.reszta)) + (b.d.typ === 'r' ? '. Ile to jest i ile zostaje?' : '');
+    Glos.mow(t, () => { if (odNowa && nr === numerPytania && tryb === 'pytanie' && !wpisane) { startPytania = performance.now(); if (!podp) startProby = startPytania; } });
+  }
 
   function biezaceDzialanie() { const w = S.biezace(sesja); return w ? { w, d: S.dzialanie(w.id) } : null; }
 
@@ -238,6 +302,8 @@
     const t = S.tresc(b.d, b.w.odwroc, b.w.reszta);
     $('dzialanie').textContent = `${t} =`;
     $('dzialanie').setAttribute('aria-label', czytaj(t) + (zReszta ? ', ile to jest i ile zostaje?' : ', ile to jest?'));
+    sluchPytania = sesja.sluch ? 'slucha' : ''; // Słuchaj: napis czeka, aż Maja odpowie albo stuknie „Pokaż”
+    $('karta').classList.toggle('sluchaj', !!sesja.sluch); $('sluchaj-rzad').hidden = !sesja.sluch;
     $('informacja').textContent = '';
     $('sposob').textContent = '';
     clearTimeout(czekaPodp); podp = null; pokazKlocki(null); napis('podpowiedz', 'Pomóż mi'); $('nie-lubie').hidden = true;
@@ -256,6 +322,7 @@
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (nr === numerPytania && tryb === 'pytanie' && !wpisane) { startPytania = performance.now(); if (!podp) startProby = startPytania; }
     }));
+    if (sesja.sluch) mowPytanie(nr, true);
   }
 
   // Klocki do sposobu (S.klocki): trudne działanie ze znanych, bez kropek do liczenia (Maja, 28.11.2026: „przecież nie będę ich
@@ -321,7 +388,7 @@
     if (!podp || !podp.zapisane || !sesja) return;
     const b = podp.b, h = podp.lista[Math.min(podp.poziom, podp.lista.length - 1)];
     podp.proba = (podp.proba || 1) + 1;
-    B.dodajOdpowiedz({ ts: Date.now(), sesja: sesja.id, faza: sesja.faza, id: b.d.id, tresc: S.tresc(b.d, b.w.odwroc, b.w.reszta), poprawna: S.wynik(b.d),
+    dodajOdpowiedz({ ts: Date.now(), sesja: sesja.id, faza: sesja.faza, id: b.d.id, tresc: S.tresc(b.d, b.w.odwroc, b.w.reszta), poprawna: S.wynik(b.d),
       odpowiedz: nieWiem ? '' : String(odp), ok: !!ok, nieWiem: !!nieWiem, ms: Math.max(0, Math.round(performance.now() - startProby)), powtorka: !!b.w.powtorka,
       podpowiedz: true, uwagi: `próba ${podp.proba}, podpowiedź: ${NAZWA_POMOCY[h.id] || h.id}`, proba: podp.proba, pomoc: h.id });
   }
@@ -411,6 +478,8 @@
   }
   async function sprawdz(nieWiem) {
     const b = biezaceDzialanie(); if (!b) return;
+    const zeSluchu = sluchPytania === 'slucha', poSluchu = sluchPytania === 'pokazane';
+    odslon(); sluchPytania = '';
     // „Pomóż mi” przed odpowiedzią: która podpowiedź była (do „Dzień po dniu”).
     const pomocId = podp && !podp.zapisane && podp.lista.length ? podp.lista[Math.min(podp.poziom, podp.lista.length - 1)].id : '';
     const ms = Math.max(0, Math.round(performance.now() - startPytania));
@@ -437,12 +506,13 @@
     if (r && !nieWiem && !ok) uwagi = okI ? 'iloraz dobrze, reszta inna' : okR ? 'reszta dobrze, iloraz inny' : 'iloraz i reszta inne';
     if (r && !nieWiem && Number(wpisaneR) >= b.d.a) uwagi += (uwagi ? '; ' : '') + 'reszta nie mniejsza od dzielnika';
     if (szybko) uwagi += (uwagi ? '; ' : '') + 'na szybko';
-    B.dodajOdpowiedz({
+    if (zeSluchu || poSluchu) uwagi += (uwagi ? '; ' : '') + (zeSluchu ? 'ze słuchu' : 'pokazane po wysłuchaniu');
+    dodajOdpowiedz({
       ts: teraz, sesja: sesjaId, faza, id: b.d.id, tresc,
       poprawna: r ? `${poprawna} r. ${poprawnaR}` : poprawna,
       odpowiedz: nieWiem ? '' : (r ? `${wpisane} r. ${wpisaneR}` : wpisane),
       ok, nieWiem, ms, powtorka, podpowiedz: uzytoPodpowiedzi, uwagi, proba: 1,
-      ...(pomocId ? { pomoc: pomocId } : {}), ...(swieci ? { podswietlona: true } : {}),
+      ...(pomocId ? { pomoc: pomocId } : {}), ...(swieci ? { podswietlona: true } : {}), ...(zeSluchu ? { sluch: true } : {}),
     });
 
     $('podpowiedz').disabled = true; swiecPomoc(false);
@@ -502,20 +572,20 @@
 
   let ostatniRodzaj = 'tabliczka'; // „Jeszcze 5 minut” na ekranie „Brawo” zaczyna ten sam rodzaj ćwiczenia
   function zakonczSesje() {
-    clearTimeout(czekaDalej); clearTimeout(czekaPodp); podp = null;
+    clearTimeout(czekaDalej); clearTimeout(czekaPodp); podp = null; Glos.cisza();
     if (!sesja) { pokaz('start'); return; }
     const s = sesja; sesja = null; tryb = 'koniec'; ostatniRodzaj = s.rodzaj;
     if (!s.odpowiedzi.length) { odswiezStart(); pokaz('start'); return; }
     const teraz = Date.now(), u = stan.ustawienia;
     const pod = S.podsumowanie(s, stanPrzed, stan.dzialania);
-    const pkt = wBudzecie(S.punktyZaSesje(stan.sloik, s, teraz, u), teraz);
+    const pkt = proba ? { punkty: 0, powod: 'proba' } : wBudzecie(S.punktyZaSesje(stan.sloik, s, teraz, u), teraz);
     if (pkt.punkty > 0) {
       stan.sloik.punkty += pkt.punkty;
       stan.sloik.historia.push({ ts: teraz, zmiana: pkt.punkty, powod: 'sesja' });
     }
     stan.sesje.push({ id: s.id, rodzaj: s.rodzaj, start: s.start, koniec: teraz, faza: s.faza, pytan: pod.pytan, dobrze: pod.dobrze, punkty: pkt.punkty });
     if (stan.sesje.length > 500) stan.sesje = stan.sesje.slice(-500);
-    const zdPremii = dodajPremie(teraz);
+    const zdPremii = proba ? [] : dodajPremie(teraz);
     zapisz();
     if (globalThis.Wspolne) Wspolne.synchronizuj();
     $('koniec-tytul').textContent = pod.dobrze > 0 ? 'Brawo!' : 'Koniec na dziś';
@@ -677,7 +747,7 @@
       poprawna: wynik, odpowiedz: wynik, ok: zad.pomylki.length === 0, nieWiem: false, ms: teraz - zad.start, powtorka: false, podpowiedz: zad.podpowiedz,
       uwagi: zad.pomylki.length ? `pomyłki: ${zad.pomylki.join(', ')}` : '' };
     sl.odpowiedzi.push(o);
-    B.dodajOdpowiedz(o);
+    dodajOdpowiedz(o);
     sl.nr += 1;
     ogloś(`${z.dzielna} podzielić przez ${z.dzielnik} to ${z.iloraz}${z.reszta ? `, reszty ${z.reszta}` : ''}.`);
   }
@@ -690,11 +760,11 @@
     const s = sl; sl = null; zad = null; trybS = 'koniec'; ostatniRodzaj = 'slupek';
     if (!s.odpowiedzi.length) { odswiezStart(); pokaz('start'); return; }
     const teraz = Date.now(), u = stan.ustawienia;
-    const pkt = wBudzecie(S.punktyZaSesje(stan.sloik, { i: s.nr, kolejka: new Array(s.zadan), odpowiedzi: s.odpowiedzi }, teraz, u), teraz);
+    const pkt = proba ? { punkty: 0, powod: 'proba' } : wBudzecie(S.punktyZaSesje(stan.sloik, { i: s.nr, kolejka: new Array(s.zadan), odpowiedzi: s.odpowiedzi }, teraz, u), teraz);
     if (pkt.punkty > 0) { stan.sloik.punkty += pkt.punkty; stan.sloik.historia.push({ ts: teraz, zmiana: pkt.punkty, powod: 'sesja' }); }
     const bez = s.odpowiedzi.filter(o => o.ok).length;
     stan.sesje.push({ id: s.id, rodzaj: 'slupek', start: s.start, koniec: teraz, faza: 'slupek', pytan: s.odpowiedzi.length, dobrze: bez, punkty: pkt.punkty });
-    const zdPremii = dodajPremie(teraz);
+    const zdPremii = proba ? [] : dodajPremie(teraz);
     zapisz();
     if (globalThis.Wspolne) Wspolne.synchronizuj();
     $('koniec-tytul').textContent = 'Brawo!';
@@ -829,7 +899,7 @@
   let otwarteDo = 0, poPinie = null;
   function przyDoroslym(start) {
     const u = stan.ustawienia;
-    if (!u.przyDoroslym || !u.pin || Date.now() < otwarteDo) { start(); return; }
+    if (proba || !u.przyDoroslym || !u.pin || Date.now() < otwarteDo) { start(); return; }
     pinTryb = 'cwiczenie'; poPinie = start;
     $('pin-tytul').textContent = 'Ćwiczymy razem';
     $('pin-opis').textContent = 'Tabliczkę robimy z głowy, przy mamie albo tacie. Poproś ich o PIN.';
@@ -837,6 +907,29 @@
     pokaz('pin');
     setTimeout(() => $('pin-pole').focus(), 50);
   }
+  const godzinaProby = () => new Date(proba.do).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+  function zacznijProbe() {
+    if (proba) return;
+    proba = { do: Date.now() + PROBA_MS, prawdziwy: stan, czas: 0 };
+    stan = JSON.parse(JSON.stringify(stan));
+    proba.czas = setTimeout(pilnujProby, PROBA_MS + 500);
+    odswiezStart(); pokaz('start');
+    ogloś(`Próba do ${godzinaProby()}. Nic się nie zapisuje.`);
+  }
+  /** Po 30 minutach próba kończy się sama, ale nie w trakcie ćwiczenia: wtedy przy powrocie na start (pokaz). */
+  function pilnujProby() {
+    if (!proba) return;
+    clearTimeout(proba.czas);
+    if (Date.now() < proba.do) { proba.czas = setTimeout(pilnujProby, proba.do - Date.now() + 500); return; }
+    if (!W_TRAKCIE.includes(document.body.dataset.ekran)) zakonczProbe();
+  }
+  function zakonczProbe() {
+    if (!proba) return;
+    clearTimeout(proba.czas); stan = proba.prawdziwy; proba = null; ostatnieUst = kluczUst(stan);
+    odswiezStart(); pokaz('start');
+    ogloś('Próba zakończona. Wróciły prawdziwe postępy.');
+  }
+
   function pinOk(ev) {
     ev.preventDefault();
     const v = $('pin-pole').value.trim();
@@ -1032,6 +1125,15 @@
     }
   }
 
+  /** Słuchaj u rodziców: dobrze za pierwszym razem na ekranie i ze słuchu, obok siebie (S.trafieniaSluch). Bez pytań ze słuchu nic. */
+  function panelSluchu(wszystkie) {
+    const t = S.trafieniaSluch(wszystkie);
+    $('sluch-tytul').hidden = !t; $('sluch-porownanie').hidden = !t;
+    if (!t) return;
+    const ile = x => `${x.proc}% (${odm(x.n, 'pytanie', 'pytania', 'pytań')})`;
+    $('sluch-porownanie').textContent = `Dobrze za pierwszym razem: ${t.ekran ? `na ekranie ${ile(t.ekran)}, ` : ''}ze słuchu ${ile(t.sluch)}. Od dnia pierwszego pytania ze słuchu, bez podpowiedzi.`;
+  }
+
   async function pokazRodzicow() {
     const teraz = Date.now(), l = S.liczby(stan.dzialania, teraz);
     const ost = stan.sesje[stan.sesje.length - 1];
@@ -1056,7 +1158,7 @@
     naglowekTabeli();
     pokaz('rodzice');
     const wszystkie = await B.odpowiedzi();
-    ostatnieWszystkie = wszystkie; panelZgadywania(S.progZgadywania(wszystkie));
+    ostatnieWszystkie = wszystkie; panelZgadywania(S.progZgadywania(wszystkie)); panelSluchu(wszystkie);
     ostatnieOdpowiedzi = wszystkie.slice(-30).reverse(); // mniej więcej jeden dzień; wszystkie są w tabeli dla Excela
     wierszeTabeli();
   }
@@ -1413,7 +1515,17 @@
       stan.ustawienia.cwicz = WYBORY_CWICZ.includes(ev.target.value) ? ev.target.value : 'samo'; zapisz();
       zmianaUstawien('zmiana ćwiczenia', przed, { cwicz: stan.ustawienia.cwicz });
     });
-    $('przycisk-rodzice').addEventListener('click', pokazPin);
+    $('przycisk-rodzice').addEventListener('click', () => (proba ? zakonczProbe() : pokazPin()));
+    $('proba-start').addEventListener('click', zacznijProbe);
+    $('sluchaj-wl').addEventListener('click', () => {
+      const w = !sluchajWl();
+      try { localStorage.setItem(K_SLUCHAJ, w ? 'tak' : 'nie'); } catch (e) { /* bez zapamiętania */ }
+      odswiezStart();
+      if (w) Glos.mow('Będę czytać pytania na głos.'); else Glos.cisza();
+      ogloś(w ? 'Słuchaj włączone: pytania czyta głos.' : 'Słuchaj wyłączone.');
+    });
+    $('sluchaj-powtorz').addEventListener('click', () => mowPytanie(numerPytania, false));
+    $('sluchaj-pokaz').addEventListener('click', () => { if (sluchPytania !== 'slucha') return; odslon(); sluchPytania = 'pokazane'; });
     $('przycisk-postepy').addEventListener('click', pokazPostepy);
     $('postepy-wroc').addEventListener('click', () => { odswiezStart(); pokaz('start'); });
     $('dzien-po-dniu').addEventListener('click', () => { dniTeraz = null; pokazDni(); });
@@ -1427,6 +1539,7 @@
     $('podpowiedz').addEventListener('click', () => {
       if (podp) { if (tryb === 'pytanie') nastepnaPodpowiedz(); return; } // w podpowiedzi ten przycisk to „Inny sposób”
       const b = biezaceDzialanie(); if (!b || tryb !== 'pytanie') return;
+      if (sluchPytania === 'slucha') { odslon(); sluchPytania = 'pokazane'; }
       uzytoPodpowiedzi = true;
       const lista = S.kolejnoscPomocy(stan.pomoce, b.d, b.w.odwroc);
       if (!lista.length) { $('sposob').textContent = S.sposob(b.d, b.w.odwroc, b.w.reszta); $('podpowiedz').disabled = true; return; }
@@ -1544,6 +1657,7 @@
       $('wspolne-kod').value = ''; panelWspolnych(); Wspolne.synchronizuj();
     });
     document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') pilnujProby();
       if (document.visibilityState === 'visible' && document.body.dataset.ekran === 'start' && globalThis.Wspolne) Wspolne.synchronizuj();
     });
     $('wyczysc').addEventListener('click', wyczysc);
@@ -1579,7 +1693,7 @@
   function start() {
     podepnij();
     if (globalThis.Wspolne) {
-      Wspolne.podlacz({ stan: () => stan, zastap: zastapStan, moznaTeraz: () => ['start', 'sloik'].includes(document.body.dataset.ekran),
+      Wspolne.podlacz({ stan: () => (proba ? proba.prawdziwy : stan), zastap: zastapStan, moznaTeraz: () => !proba && ['start', 'sloik'].includes(document.body.dataset.ekran),
         poSynchronizacji: () => { const e = document.body.dataset.ekran; if (e === 'rodzice') panelWspolnych(); else if (e === 'dni') pokazDni(); } });
     }
     odswiezStart();
@@ -1615,7 +1729,9 @@
 
   globalThis.Aplikacja = {
     wstecz,
-    stan: () => stan, sesja: () => sesja, tryb: () => tryb, pokazKlocki, podp: () => (podp ? { ids: podp.lista.map(h => h.id), poziom: podp.poziom, krok: podp.krok, kroki: podp.lista[podp.poziom].kroki } : null),
+    stan: () => stan, sesja: () => sesja, tryb: () => tryb, pokazKlocki, proba: () => proba,
+    // Most Androida: TextToSpeech gotowy (przełącznik Słuchaj) i koniec czytania pytania.
+    glosGotowy: () => { if (document.body.dataset.ekran === 'start') odswiezStart(); }, poGlosie: () => Glos.koniec(), podp: () => (podp ? { ids: podp.lista.map(h => h.id), poziom: podp.poziom, krok: podp.krok, kroki: podp.lista[podp.poziom].kroki } : null),
     slupek: () => (zad ? { kroki: zad.zadanie.kroki, cur: zad.cur, dzielna: zad.zadanie.dzielna, dzielnik: zad.zadanie.dzielnik, iloraz: zad.zadanie.iloraz, reszta: zad.zadanie.reszta } : null),
     trybSlupka: () => trybS,
   };
