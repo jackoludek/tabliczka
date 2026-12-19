@@ -1687,6 +1687,9 @@
     });
 
     kolejnosci.kafle = P.wlacz($('kafle'), { klucz: 'kafle-start', ogloszenie: ogloś, poPrzestawieniu: przestawienie('kafle') });
+    // Pary przycisków na przerwie i na końcu sesji przestawia przytrzymanie 2 s (przyciski akcji, remanent przestawiania 19.12.2026).
+    kolejnosci.przerwa = P.wlacz($('przerwa-przyciski'), { klucz: 'przerwa-przyciski', ogloszenie: ogloś, poPrzestawieniu: przestawienie('przerwa') });
+    kolejnosci.koniec = P.wlacz($('koniec-przyciski'), { klucz: 'koniec-przyciski', ogloszenie: ogloś, poPrzestawieniu: przestawienie('koniec') });
     kolejnosci.zakladki = P.wlacz($('zakladki'), { klucz: 'zakladki-rodzice', ogloszenie: ogloś, poZmianie: () => { if (kolejnosci.zakladki) panelUstawien(); }, poPrzestawieniu: przestawienie('zakladki') });
   }
 
