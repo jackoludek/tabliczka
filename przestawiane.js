@@ -1,12 +1,17 @@
-/* Przestawianie elementów w grupie: myszą (od 8 px ruchu), po przytrzymaniu 0,5 s (mysz i palec) i z klawiatury (Alt + strzałka).
- * Ruch palca przed upływem 0,5 s to przewijanie, więc przewinięcie nigdy nie zmienia kolejności (rdzeń wyglądu Jacka, zasady 10 i 11).
+/* Przestawianie elementów w grupie: myszą (od 4 px ruchu, bez czekania), palcem po przytrzymaniu przez czas systemu i z klawiatury (Alt + strzałka).
+ * Ruch palca przed tym czasem to przewijanie, więc przewinięcie nigdy nie zmienia kolejności (rdzeń wyglądu Jacka, zasady 10 i 11).
  * Kolejność zostaje zapamiętana w localStorage. Elementy grupy to dzieci kontenera z atrybutem data-id.
  * Każde przestawienie przez człowieka idzie do poPrzestawieniu(przed, po), skąd app.js robi krok do Ctrl+Z.
- * Od 19.12.2026 (remanent przestawiania, zasada 10, D-210): przyciski akcji w kontenerze z data-przestaw-ukryte ruszają dopiero po 2 s
- * przytrzymania (myszą też, bez podpowiedzi), przeciągany jedzie za palcem, a reszta rozsuwa się płynnie w 200 ms. */
+ * Od 19.12.2026 (remanent przestawiania): przeciągany jedzie za palcem, a reszta rozsuwa się płynnie w 200 ms. Czas jak w systemie
+ * (zasada 10, D-213, Jacek 19.12.2026 wieczorem: „industry standard”): na Androidzie z aplikacji przez most WzornikSystem
+ * (ViewConfiguration.getLongPressTimeout()), bez mostu iPhone i iPad 0,5 s, reszta 400 ms; także przyciski akcji (stopnia 2 s już nie ma). */
 (function () {
   'use strict';
   const PREFIKS = 'tabliczka:kolejnosc:';
+  const czasPalca = () => {
+    try { const m = globalThis.WzornikSystem; const v = m && m.przytrzymanie ? +m.przytrzymanie() : 0; if (v > 0) return v; } catch (e) { /* most zamknięty */ }
+    return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 500 : 400;
+  };
 
   function przestawiane(kontener, { klucz, poZmianie, poPrzestawieniu, ogloszenie } = {}) {
     const zapis = PREFIKS + klucz;
@@ -39,7 +44,6 @@
     } catch (e) { /* zły zapis: domyślna kolejność */ }
 
     let ciagniety = null, x0 = 0, y0 = 0, ruszyl = false, przed = null, czekaj = null, palec = false, ox = 0, oy = 0;
-    const ukryte = (el) => kontener.hasAttribute('data-przestaw-ukryte') || el.hasAttribute('data-przestaw-ukryte');
     /** Płynny ruch: środki rzeczy przed zmianą, a po niej każda jedzie 200 ms ze starego miejsca na nowe (bez przeciąganej). */
     const srodek = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
     function plynnie(zmiana, bez) {
@@ -98,10 +102,9 @@
       const el = ev.target.closest('[data-id]');
       if (!el || el.parentElement !== kontener) return;
       ciagniety = el; x0 = ev.clientX; y0 = ev.clientY; ruszyl = false; przed = kolejnosc(); ox = el.offsetLeft; oy = el.offsetTop;
-      // Przycisk akcji (data-przestaw-ukryte) czeka 2 s także pod myszą: krótszy ruch myszy to zwykły klik albo nic.
-      palec = ev.pointerType !== 'mouse' || ukryte(el);
+      palec = ev.pointerType !== 'mouse';
       clearTimeout(czekaj);
-      czekaj = setTimeout(() => { if (ciagniety && !ruszyl) zacznij(); }, ukryte(el) ? 2000 : 500);
+      if (palec) czekaj = setTimeout(() => { if (ciagniety && !ruszyl) zacznij(); }, czasPalca());
     });
 
     window.addEventListener('pointermove', ev => {
@@ -109,7 +112,7 @@
       if (!ruszyl) {
         const odl = Math.hypot(ev.clientX - x0, ev.clientY - y0);
         if (palec) { if (odl > 10) { clearTimeout(czekaj); ciagniety = null; } return; } // to przewijanie
-        if (odl < 8) return;
+        if (odl < 4) return;
         clearTimeout(czekaj); zacznij();
       }
       przesun(ev.clientX, ev.clientY);
